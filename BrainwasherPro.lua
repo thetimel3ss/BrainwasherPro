@@ -263,17 +263,18 @@ function BrainwasherPro:CreateSpecSlot(slotIndex)
     end)
     
     local nameText = slotFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    nameText:SetPoint("LEFT", iconButton, "RIGHT", 6, 4)
+    nameText:SetPoint("LEFT", iconButton, "RIGHT", 6, 0)
     nameText:SetWidth(85)
     nameText:SetJustifyH("LEFT")
     nameText:SetText(L["AVAILABLE_SLOT"])
     nameText:SetTextColor(0.7, 0.7, 0.7, 1)
-    
+
     local summaryText = slotFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     summaryText:SetPoint("LEFT", iconButton, "RIGHT", 6, -6)
     summaryText:SetWidth(85)
     summaryText:SetJustifyH("LEFT")
     summaryText:SetText("")
+    summaryText:Hide()
     
     local buttonPanel = CreateFrame("Frame", nil, slotFrame)
     buttonPanel:SetWidth(60)
@@ -574,31 +575,27 @@ function BrainwasherPro:UpdateSpecDisplay(slotIndex)
         local price = gossipSlots.buy[slotIndex].price
         button.name:SetText("Buy Slot " .. slotIndex .. " (" .. price .. "g)")
         button.name:SetTextColor(1, 0.8, 0, 1)
-        button.summary:SetText("Click to purchase")
         button.edit:Hide()
         button.save:Hide()
-        
+
     elseif hasLoadOption and spec then
         button.icon.iconTexture:SetTexture(spec.icon or "Interface\\Icons\\Spell_ChargePositive")
         button.name:SetText(spec.name or "Saved Spec " .. slotIndex)
         button.name:SetTextColor(0.5, 1, 0.5, 1)
-        button.summary:SetText("Click to load spec")
         button.edit:Show()
         button.save:Show()
-        
+
     elseif hasSaveOption then
         button.icon.iconTexture:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
         button.name:SetText(L["AVAILABLE_SLOT"])
         button.name:SetTextColor(0.7, 0.7, 0.7, 1)
-        button.summary:SetText("Empty slot")
         button.edit:Hide()
         button.save:Show()
-        
+
     else
         button.icon.iconTexture:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
         button.name:SetText("Unknown State")
         button.name:SetTextColor(1, 0, 0, 1)
-        button.summary:SetText("")
         button.edit:Hide()
         button.save:Hide()
     end
