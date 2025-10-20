@@ -793,10 +793,10 @@ eventFrame:SetScript("OnEvent", function()
         if not BrainwasherProDB.specs then
             BrainwasherProDB.specs = {}
         end
-        
+
         -- NEW: Populate the icons table when the addon loads
         BrainwasherPro:PopulateMacroIcons()
-        
+
         DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00BrainwasherPro loaded! Interact with a Brainwashing Device to use.|r")
         
     elseif event == "GOSSIP_SHOW" then

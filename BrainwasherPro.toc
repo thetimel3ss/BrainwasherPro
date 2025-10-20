@@ -2,7 +2,7 @@
 ## Title: |cff00ff00Brainwasher Pro|r |cff808080[Horyoshi]|r
 ## Notes: Modern Brainwasher interface with custom icons and naming for Turtle WoW
 ## Author: Horyoshi
-## Version: 1.4
-## SavedVariables: BrainwasherProDB
+## Version: 1.5
+## SavedVariablesPerCharacter: BrainwasherProDB
 
 BrainwasherPro.lua
