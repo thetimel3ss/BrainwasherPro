@@ -22,6 +22,11 @@ BrainwasherPro is a quality-of-life addon for the World of Warcraft 1.12.1 clien
 
 ---
 
+## Installation
+
+1. Download the installation ZIP from [GitHub Releases](https://github.com/thetimel3ss/BrainwasherPro/releases) or download the repository as a ZIP.
+2. Extract the ZIP and move the folder into `Interface/AddOns` in your OctoWoW installation. Name the folder `BrainwasherPro` so the manifest is at `Interface/AddOns/BrainwasherPro/`.
+
 
 ## How to Use
 
