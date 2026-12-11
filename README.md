@@ -1,6 +1,8 @@
-# BrainwasherPro for Turtle WoW
+# BrainwasherPro for OctoWoW
 
-BrainwasherPro is a quality-of-life addon for the World of Warcraft 1.12.1 client, specifically tailored for Turtle WoW. It replaces the default "Goblin Brainwashing Device" interface with a modern, compact, and feature-rich UI for managing your talent specializations.
+Originally created by Horyoshi for Turtle WoW. This reupload includes fixes tested on OctoWoW.
+
+BrainwasherPro is a quality-of-life addon for the World of Warcraft 1.12.1 client, specifically tailored for OctoWoW. It replaces the default "Goblin Brainwashing Device" interface with a modern, compact, and feature-rich UI for managing your talent specializations.
 
 ![BrainwasherPro Interface](https://i.postimg.cc/QMs70jMs/Brainwasher-Pro.jpg)
 
@@ -37,6 +39,6 @@ BrainwasherPro is a quality-of-life addon for the World of Warcraft 1.12.1 clien
 
 This addon saves your custom spec names and icons locally. The data is stored in the following file:
 
-`Turtle World of Warcraft\WTF\Account\<YOUR_ACCOUNT_NAME>\SavedVariables\BrainwasherProDB.lua`
+`~\WTF\Account\<ACCOUNT_NAME>\<REALM_NAME>\<CHARACTER_NAME>\SavedVariables\BrainwasherPro.lua`
 
 You can back up this file to preserve your configurations.
