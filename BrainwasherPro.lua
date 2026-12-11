@@ -15,7 +15,8 @@ local L = {
     ["CONFIRM"] = "Confirm",
     ["SAVE_SPEC_CONFIRM"] = "Save your current talents to this slot?",
     ["LOAD_SPEC_CONFIRM"] = "Load this talent spec? This will cause a brainwasher debuff.",
-    ["RESET_TALENTS_CONFIRM"] = "Reset all your talents? This cost 5 gold and causes a debuff.", -- Generic fallback text
+    ["RESET_TALENTS_CONFIRM"] = "Reset all your talents? This causes a debuff.",
+    ["RESET_TALENTS_CONFIRM_PRICE"] = "Reset all your talents? This costs %s and causes a debuff.",
     ["YES"] = "Yes",
     ["NO"] = "No",
     ["SHOW_ORIGINAL"] = "Show Original"
@@ -26,11 +27,11 @@ local mainFrame = nil
 local editFrame = nil
 local iconFrame = nil
 local specButtons = {}
-local gossipSlots = {}
+local gossipSlots
+local brainwasherName = "Goblin Brainwashing Device"
 local currentEditSlot = 1
 local iconButtons = {}
 local macroIcons = {} -- NEW: Table to hold all macro icons
-BrainwasherPro.currentSlotAction = nil
 
 -- Utility functions
 local function ColorTalentSummary(t1, t2, t3)
@@ -50,19 +51,14 @@ local function ColorTalentSummary(t1, t2, t3)
     return getColor(t1)..t1.."|r/"..getColor(t2)..t2.."|r/"..getColor(t3)..t3.."|r"
 end
 
-local function GetTalentCounts()
-    local _, _, t1 = GetTalentTabInfo(1)
-    local _, _, t2 = GetTalentTabInfo(2)
-    local _, _, t3 = GetTalentTabInfo(3)
-    return t1 or 0, t2 or 0, t3 or 0
-end
-
 local function FetchCurrentTalents()
     local talents = {}
-    for tab = 1, 3 do
-        local _, _, tcount = GetTalentTabInfo(tab)
+    local points = {}
+    for tab = 1, GetNumTalentTabs() do
+        local _, _, spent = GetTalentTabInfo(tab)
+        points[tab] = spent
         talents[tab] = {}
-        for talent = 1, 100 do
+        for talent = 1, GetNumTalents(tab) do
             local name, icon, row, col, count, max = GetTalentInfo(tab, talent)
             if not name then break end
             talents[tab][talent] = {
@@ -75,7 +71,38 @@ local function FetchCurrentTalents()
             }
         end
     end
-    return talents
+    return talents, points[1] or 0, points[2] or 0, points[3] or 0
+end
+
+local function GetGossipPrice(text)
+    local _, _, gold, silver, copper = string.find(text, "%((%d+)g(%d+)s(%d+)c%)")
+    if gold then
+        local parts = {}
+        if tonumber(gold) > 0 then tinsert(parts, gold .. "g") end
+        if tonumber(silver) > 0 then tinsert(parts, silver .. "s") end
+        if tonumber(copper) > 0 then tinsert(parts, copper .. "c") end
+        return table.getn(parts) > 0 and table.concat(parts, " ") or "0g"
+    end
+
+    local _, _, goldOnly = string.find(text, "%s(%d+)%s+gold%f[%W]")
+    if goldOnly then return goldOnly .. "g" end
+end
+
+local function GetGossipSelection(option)
+    if not option or UnitName("npc") ~= brainwasherName or not GossipFrame:IsVisible() then return end
+
+    local options = { GetGossipOptions() }
+    if options[2 * option.index - 1] == option.text then
+        return option.index
+    end
+end
+
+local function ShowGossipConfirmation(key, slotIndex)
+    local dialog = StaticPopup_Show(key)
+    if dialog then
+        -- The 1.12 popup takes its OnAccept data from the returned frame.
+        dialog.data = { menu = gossipSlots, slot = slotIndex }
+    end
 end
 
 -- NEW: Function to load all available macro icons
@@ -108,6 +135,7 @@ function BrainwasherPro:CreateMainFrame()
     mainFrame:SetScript("OnDragStart", function() this:StartMoving() end)
     mainFrame:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
     mainFrame:Hide()
+    mainFrame:SetScript("OnHide", function() BrainwasherPro:OnGossipClosed() end)
     
     tinsert(UISpecialFrames, "BrainwasherProFrame")
     
@@ -174,13 +202,13 @@ function BrainwasherPro:CreateMainFrame()
     resetButton:SetScript("OnEnter", function() resetButton:SetBackdropColor(0.8, 0.3, 0.3, 1) end)
     resetButton:SetScript("OnLeave", function() resetButton:SetBackdropColor(0.6, 0.2, 0.2, 0.8) end)
     resetButton:SetScript("OnClick", function()
-        local price = gossipSlots.resetPrice or 0
-        if price > 0 then
-            StaticPopupDialogs["BRAINWASHERPRO_RESET_TALENTS"].text = "Reset all your talents? This will cost " .. price .. " gold and causes a debuff."
-        else
-            StaticPopupDialogs["BRAINWASHERPRO_RESET_TALENTS"].text = L["RESET_TALENTS_CONFIRM"]
-        end
-        StaticPopup_Show("BRAINWASHERPRO_RESET_TALENTS")
+        if not gossipSlots or not GetGossipSelection(gossipSlots.reset) then return end
+
+        local price = gossipSlots.resetPrice
+        local key = "BRAINWASHERPRO_RESET_TALENTS"
+        StaticPopupDialogs[key].text = price and string.format(L["RESET_TALENTS_CONFIRM_PRICE"], price)
+            or L["RESET_TALENTS_CONFIRM"]
+        ShowGossipConfirmation(key)
     end)
 
     local showOriginalButton = CreateFrame("Button", nil, bottomPanel)
@@ -203,12 +231,7 @@ function BrainwasherPro:CreateMainFrame()
 
     showOriginalButton:SetScript("OnEnter", function() showOriginalButton:SetBackdropColor(0.5, 0.5, 0.5, 1) end)
     showOriginalButton:SetScript("OnLeave", function() showOriginalButton:SetBackdropColor(0.3, 0.3, 0.3, 0.8) end)
-    showOriginalButton:SetScript("OnClick", function()
-        mainFrame:Hide()
-        if GossipFrame then
-            GossipFrame:SetAlpha(1)
-        end
-    end)
+    showOriginalButton:SetScript("OnClick", function() mainFrame:Hide() end)
 end
 
 function BrainwasherPro:CreateSpecSlot(slotIndex)
@@ -515,18 +538,18 @@ end
 
 -- Event Handlers
 function BrainwasherPro:OnSpecClicked(slotIndex)
-    local hasBuyOption = gossipSlots.buy and gossipSlots.buy[slotIndex]
-    local hasLoadOption = gossipSlots.load and gossipSlots.load[slotIndex]
-    
-    if hasBuyOption then
-        gossipSlots.buy[slotIndex].button:Click()
-    elseif hasLoadOption then
-        BrainwasherPro.currentSlotAction = slotIndex
-        StaticPopup_Show("BRAINWASHERPRO_LOAD_SPEC")
+    if not gossipSlots then return end
+
+    local buyIndex = GetGossipSelection(gossipSlots.buy[slotIndex])
+    if buyIndex then
+        SelectGossipOption(buyIndex)
+    elseif GetGossipSelection(gossipSlots.load[slotIndex]) then
+        ShowGossipConfirmation("BRAINWASHERPRO_LOAD_SPEC", slotIndex)
     end
 end
 
 function BrainwasherPro:OnEditClicked(slotIndex)
+    if not gossipSlots then return end
     local spec = BrainwasherProDB.specs[slotIndex]
     if not spec then return end
     
@@ -542,14 +565,13 @@ function BrainwasherPro:OnEditClicked(slotIndex)
 end
 
 function BrainwasherPro:OnSaveClicked(slotIndex)
-    local hasSaveOption = gossipSlots.save and gossipSlots.save[slotIndex]
-    if hasSaveOption then
-        BrainwasherPro.currentSlotAction = slotIndex
-        StaticPopup_Show("BRAINWASHERPRO_SAVE_SPEC")
+    if gossipSlots and GetGossipSelection(gossipSlots.save[slotIndex]) then
+        ShowGossipConfirmation("BRAINWASHERPRO_SAVE_SPEC", slotIndex)
     end
 end
 
 function BrainwasherPro:ConfirmEdit()
+    if not gossipSlots then return end
     local slotIndex = currentEditSlot
     local spec = BrainwasherProDB.specs[slotIndex]
     
@@ -568,12 +590,11 @@ function BrainwasherPro:UpdateSpecDisplay(slotIndex)
     local spec = BrainwasherProDB.specs[slotIndex]
     local hasLoadOption = gossipSlots.load and gossipSlots.load[slotIndex]
     local hasSaveOption = gossipSlots.save and gossipSlots.save[slotIndex] 
-    local hasBuyOption = gossipSlots.buy and gossipSlots.buy[slotIndex]
+    local buyOption = gossipSlots.buy[slotIndex]
     
-    if hasBuyOption then
+    if buyOption then
         button.icon.iconTexture:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
-        local price = gossipSlots.buy[slotIndex].price
-        button.name:SetText("Buy Slot " .. slotIndex .. " (" .. price .. "g)")
+        button.name:SetText("Buy Slot " .. slotIndex .. " (" .. buyOption.price .. ")")
         button.name:SetTextColor(1, 0.8, 0, 1)
         button.edit:Hide()
         button.save:Hide()
@@ -608,9 +629,11 @@ function BrainwasherPro:UpdateAllDisplays()
 end
 
 function BrainwasherPro:SaveCurrentSpec(slotIndex)
-    if not slotIndex then return end
-    local t1, t2, t3 = GetTalentCounts()
-    local talents = FetchCurrentTalents()
+    if not gossipSlots then return end
+    local index = GetGossipSelection(gossipSlots.save[slotIndex])
+    if not index then return end
+
+    local talents, t1, t2, t3 = FetchCurrentTalents()
     
     local spec = BrainwasherProDB.specs[slotIndex] or {}
     
@@ -628,54 +651,39 @@ function BrainwasherPro:SaveCurrentSpec(slotIndex)
     
     BrainwasherProDB.specs[slotIndex] = spec
     
-    if gossipSlots.save and gossipSlots.save[slotIndex] then
-        gossipSlots.save[slotIndex]:Click()
-    end
+    SelectGossipOption(index)
 end
 
 function BrainwasherPro:LoadSpec(slotIndex)
-    if not slotIndex then return end
-    if gossipSlots.load and gossipSlots.load[slotIndex] then
-        gossipSlots.load[slotIndex]:Click()
-    end
+    if not gossipSlots then return end
+    local index = GetGossipSelection(gossipSlots.load[slotIndex])
+    if index then SelectGossipOption(index) end
 end
 
 function BrainwasherPro:ResetTalents()
-    if gossipSlots.reset then
-        gossipSlots.reset:Click()
-    end
+    if not gossipSlots then return end
+    local index = GetGossipSelection(gossipSlots.reset)
+    if index then SelectGossipOption(index) end
 end
 
 -- Gossip Integration
-function BrainwasherPro:ParseGossipOptions()
-    gossipSlots = {
-        save = {},
-        load = {},
-        buy = {},
-        reset = nil,
-        resetPrice = 0
-    }
-    
-    for i = 1, NUMGOSSIPBUTTONS do
-        local titleButton = getglobal("GossipTitleButton" .. i)
-        
-        if titleButton and titleButton:IsVisible() then
-            local text = titleButton:GetText()
-            
-            local _, _, saveSpec = string.find(text, "Save (%d+).. Specialization")
-            local _, _, loadSpec = string.find(text, "Activate (%d+).. Specialization")
-            local _, _, buySpec, buyPrice = string.find(text, "Buy (%d+).. Specialization.* (%d+) gold")
-            local resetMatch = string.find(text, "Reset my talents")
-            
-            local _, _, resetPrice = string.find(text, "Reset my talents.* (%d+) gold")
-            
+local function ParseGossipOptions(...)
+    local menu = { save = {}, load = {}, buy = {} }
+
+    -- GetGossipOptions returns pairs of option text and option type.
+    for i = 1, arg.n, 2 do
+        local text = arg[i]
+        if type(text) == "string" then
+            local _, _, saveSpec = string.find(text, "^Save ([1-4]).. Specialization")
+            local _, _, loadSpec = string.find(text, "^Activate ([1-4]).. Specialization")
+            local _, _, buySpec = string.find(text, "^Buy ([1-4]).. Specialization")
+            local option = { index = (i + 1) / 2, text = text }
+
             if saveSpec then
-                local slotNum = tonumber(saveSpec)
-                gossipSlots.save[slotNum] = titleButton
-                
+                menu.save[tonumber(saveSpec)] = option
             elseif loadSpec then
                 local slotNum = tonumber(loadSpec)
-                gossipSlots.load[slotNum] = titleButton
+                menu.load[slotNum] = option
                 if not BrainwasherProDB.specs[slotNum] then
                     BrainwasherProDB.specs[slotNum] = {
                         name = "Spec " .. slotNum,
@@ -683,58 +691,59 @@ function BrainwasherPro:ParseGossipOptions()
                         t1 = 0, t2 = 0, t3 = 0, talents = {}
                     }
                 end
-                
-            elseif buySpec and buyPrice then
-                local slotNum = tonumber(buySpec)
-                gossipSlots.buy[slotNum] = {
-                    button = titleButton,
-                    price = tonumber(buyPrice) or 0
-                }
-                
-            elseif resetMatch then
-                gossipSlots.reset = titleButton
-                if resetPrice then
-                    gossipSlots.resetPrice = tonumber(resetPrice) or 0
+            elseif buySpec then
+                option.price = GetGossipPrice(text)
+                if option.price then
+                    menu.buy[tonumber(buySpec)] = option
                 end
+            elseif string.find(text, "^Reset my talents") then
+                menu.reset = option
+                menu.resetPrice = GetGossipPrice(text)
             end
         end
     end
+    return menu
 end
 
 function BrainwasherPro:OnGossipShow()
-    local npcName = GossipFrameNpcNameText:GetText()
-    if npcName ~= "Goblin Brainwashing Device" then
+    self:OnGossipClosed()
+    if UnitName("npc") ~= brainwasherName then
         return
     end
-    
-    self:ParseGossipOptions()
-    GossipFrame:SetAlpha(0)
-    
+
+    local menu = ParseGossipOptions(GetGossipOptions())
+    if not (menu.reset or next(menu.save) or next(menu.load) or next(menu.buy)) then return end
+
     if not mainFrame then
         self:CreateMainFrame()
     end
-    
-    if self.mainResetButton and self.mainResetText then
-        if gossipSlots.reset then
-            self.mainResetButton:Show()
-            if gossipSlots.resetPrice and gossipSlots.resetPrice > 0 then
-                self.mainResetText:SetText(L["RESET_TALENTS"] .. " (" .. gossipSlots.resetPrice .. "g)")
-            else
-                self.mainResetText:SetText(L["RESET_TALENTS"])
-            end
-        else
-            self.mainResetButton:Hide()
-        end
+
+    menu.originalAlpha = GossipFrame:GetAlpha()
+    gossipSlots = menu
+    if menu.reset then
+        local label = L["RESET_TALENTS"]
+        self.mainResetText:SetText(menu.resetPrice and label .. " (" .. menu.resetPrice .. ")" or label)
+        self.mainResetButton:Show()
+    else
+        self.mainResetButton:Hide()
     end
-    
-    mainFrame:Show()
+
     self:UpdateAllDisplays()
+    GossipFrame:SetAlpha(0)
+    mainFrame:Show()
 end
 
 function BrainwasherPro:OnGossipClosed()
-    if mainFrame then
-        mainFrame:Hide()
-    end
+    local menu = gossipSlots
+    if not menu then return end
+
+    gossipSlots = nil
+    GossipFrame:SetAlpha(menu.originalAlpha)
+    StaticPopup_Hide("BRAINWASHERPRO_LOAD_SPEC")
+    StaticPopup_Hide("BRAINWASHERPRO_SAVE_SPEC")
+    StaticPopup_Hide("BRAINWASHERPRO_RESET_TALENTS")
+    if editFrame then editFrame:Hide() end
+    mainFrame:Hide()
 end
 
 -- Static Popup Dialogs
@@ -742,8 +751,8 @@ StaticPopupDialogs["BRAINWASHERPRO_LOAD_SPEC"] = {
     text = L["LOAD_SPEC_CONFIRM"],
     button1 = L["YES"],
     button2 = L["NO"],
-    OnAccept = function()
-        BrainwasherPro:LoadSpec(BrainwasherPro.currentSlotAction)
+    OnAccept = function(data)
+        if data and data.menu == gossipSlots then BrainwasherPro:LoadSpec(data.slot) end
     end,
     timeout = 0,
     whileDead = 1,
@@ -755,8 +764,8 @@ StaticPopupDialogs["BRAINWASHERPRO_SAVE_SPEC"] = {
     text = L["SAVE_SPEC_CONFIRM"],
     button1 = L["YES"], 
     button2 = L["NO"],
-    OnAccept = function()
-        BrainwasherPro:SaveCurrentSpec(BrainwasherPro.currentSlotAction)
+    OnAccept = function(data)
+        if data and data.menu == gossipSlots then BrainwasherPro:SaveCurrentSpec(data.slot) end
     end,
     timeout = 0,
     whileDead = 1,
@@ -768,8 +777,8 @@ StaticPopupDialogs["BRAINWASHERPRO_RESET_TALENTS"] = {
     text = L["RESET_TALENTS_CONFIRM"],
     button1 = L["YES"],
     button2 = L["NO"],
-    OnAccept = function()
-        BrainwasherPro:ResetTalents()
+    OnAccept = function(data)
+        if data and data.menu == gossipSlots then BrainwasherPro:ResetTalents() end
     end,
     timeout = 0,
     whileDead = 1,
