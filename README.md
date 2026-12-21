@@ -1,8 +1,8 @@
-# BrainwasherPro for OctoWoW
+# BrainwasherPro
 
-Originally created by Horyoshi for Turtle WoW. This reupload includes fixes tested on OctoWoW.
+Originally created by Horyoshi.
 
-BrainwasherPro is a quality-of-life addon for the World of Warcraft 1.12.1 client, specifically tailored for OctoWoW. It replaces the default "Goblin Brainwashing Device" interface with a modern, compact, and feature-rich UI for managing your talent specializations.
+BrainwasherPro is a quality-of-life addon for the World of Warcraft 1.12.1 client. It replaces the default "Goblin Brainwashing Device" interface with a modern, compact, and feature-rich UI for managing your talent specializations.
 
 ![BrainwasherPro Interface](https://i.postimg.cc/QMs70jMs/Brainwasher-Pro.jpg)
 
@@ -25,7 +25,7 @@ BrainwasherPro is a quality-of-life addon for the World of Warcraft 1.12.1 clien
 ## Installation
 
 1. Download the installation ZIP from [GitHub Releases](https://github.com/thetimel3ss/BrainwasherPro/releases) or download the repository as a ZIP.
-2. Extract the ZIP and move the folder into `Interface/AddOns` in your OctoWoW installation. Name the folder `BrainwasherPro` so the manifest is at `Interface/AddOns/BrainwasherPro/`.
+2. Extract the ZIP and move the folder into `Interface/AddOns` in your WoW installation. Name the folder `BrainwasherPro` so the manifest is at `Interface/AddOns/BrainwasherPro/`.
 
 
 ## How to Use
